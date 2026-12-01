@@ -2,7 +2,7 @@
 
 * Author: A. Shannon
 * Status: Draft (Core framework ready for review; Profile v1 awaiting post-M3 128-bit stable freeze)
-* Updated: 27-Nov-2026
+* Updated: 02-Dec-2026
 * Specification: [`eip-0045.md`](eip-0045.md) ([`ergoplatform/eips#103`](https://github.com/ergoplatform/eips/pull/103))
 * Core Implementation: [`ergoplatform/sigmastate-interpreter#1116`](https://github.com/ergoplatform/sigmastate-interpreter/pull/1116)
 
@@ -75,9 +75,9 @@ disqualify RISC Zero 3.x for Ergo mainnet:
 The RISC Zero v3.1.0 integration remains archived as a public, reproducible
 non-mainnet proof-of-concept
 ([`a-shannon/eip0045@3a8f84c`](https://github.com/a-shannon/eip0045/commit/3a8f84cebe6c996bedbad50445453c4f67b137f6))
-demonstrating single-transaction settlement (223 KiB proof, ~21.4 ms reference
-verification) across `lift`, `join`, and `resolve`. It will not be proposed for
-Ergo mainnet activation.
+demonstrating single-transaction settlement (222,668-byte / 217.4 KiB raw seal,
+~21.4 ms reference verification) across `lift`, `join`, and `resolve`. It will
+not be proposed for Ergo mainnet activation.
 
 ---
 
@@ -87,15 +87,15 @@ The table below summarizes current hash-based zkVMs evaluated in
 `ethereum/soundcalc` (`aa654545cf8ce168d08a585a0e05876580e8bb21`, Nov 16, 2026)
 against EIP-0045's mainnet admission gates:
 
-| Candidate & Pin | `soundcalc` Soundness | Regime | Field ($\|\mathbb{F}_{ext}\|$) | PCS | L1 Hash | Proof Size (exp / max) | Fits 256 KiB | Fits 300 KiB | License | Mainnet Assessment |
+| Candidate & Pin | `soundcalc` Soundness | Regime | Field ($\|\mathbb{F}_{ext}\|$) | PCS | L1 Hash | Proof Size (exp / hard `AtMost`) | Fits 256 KiB | Fits 300 KiB | License | Mainnet Assessment |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **ZisK `v1.4.0-alpha`** (`64a1f16641`) | **128 bits** | JBR | Goldilocks³ ($2^{192}$) | DEEP-ALI + **STIR** | **BLAKE3** or Poseidon2 | **240 / 247 KiB** | **Yes** | **Yes** | Apache-2.0 / MIT | **Lead candidate** once stable post-M3 + audited |
+| **ZisK `v1.4.0-alpha`** (`64a1f16641`) | **128 bits** | JBR | Goldilocks³ ($2^{192}$) | DEEP-ALI + **STIR** | **BLAKE3** or Poseidon2 | **~244 / 292.2 KiB** (observed fixture 243.5 KiB) | Typical only | **Yes** | Apache-2.0 / MIT | **Lead candidate** once stable post-M3 + audited |
 | **Pico `v3.1.1 / v3.2.0`** (`fcfa504624`) | **128 bits** | Mixed (UDR core / JBR compress) | KoalaBear⁵ ($2^{155}$) | SWIRL + **WHIR** | Poseidon2 | **233 KiB** (`embed`) / **292 KiB** (`compress`) | `embed` only | **Yes** | Apache-2.0 / MIT | **Strong runner-up** (Sherlock audit published; larger verifier, needs raw canonical encoding without `zstd`/`bincode`) |
 | **Venus `0.1.6`** | **128 bits** | JBR | Goldilocks³ ($2^{192}$) | DEEP-ALI + FRI | Poseidon2 | 268 / 274 KiB | No | **Yes** | Open-source | ZisK derivative; larger proofs than ZisK STIR |
 | **zkDTVM `0.8.0`** | **128 bits** | Mixed | KoalaBear⁵ ($2^{155}$) | Jagged+FRI / SWIRL+WHIR | Poseidon2 | 200 KiB | Yes | Yes | `NOASSERTION` | **Disqualified**: unclear license / limited audit transparency |
 | **SP1 `6.10.0`** | 100 bits | UDR | KoalaBear⁴ ($2^{124}$) | FRI | Poseidon2 | 524–555 KiB | No | No | Apache-2.0 / MIT | **Not yet eligible**: <128 bits and >300 KiB; revisit after M3 release |
 | **OpenVM2 `2.0.0`** | 100 bits | Mixed | BabyBear⁴ ($2^{123.6}$) | FRI | Poseidon2 | 270 KiB | No | Yes | Apache-2.0 / MIT | **Disqualified**: BabyBear⁴ < $2^{128}$ |
-| **RISC Zero `3.0.5 / 3.1.0`** | 33 / 48 bits | UDR / JBR | BabyBear⁴ ($2^{123.6}$) | DEEP-FRI | Poseidon2 | 222.7 KiB | Yes | Yes | Apache-2.0 | **Retired**: non-mainnet PoC only |
+| **RISC Zero `3.0.5 / 3.1.0`** | 33 / 48 bits | UDR / JBR | BabyBear⁴ ($2^{123.6}$) | DEEP-FRI | Poseidon2 | 217.4 KiB (222,668 B) | Yes | Yes | Apache-2.0 | **Retired**: non-mainnet PoC only |
 
 ### 4.1 Why ZisK BLAKE3-STIR Is the Current Lead Candidate
 
@@ -112,10 +112,18 @@ that fit an L1 JVM consensus verifier unusually well:
    core in `pil2-proofman/verifier` is ~130 KB across six focused files
    (`stir.rs`, `verifier.rs`, `multiproof.rs`, `layout.rs`, `proof.rs`,
    `replay.rs`) plus one generated constraint/parameter module.
-3. **Fits inside both 256 KiB and 300 KiB**: `Final_Compressed` multiproofs are
-   240 KiB expected / 247 KiB worst-case (`ProofSize::AtMost`), matching
-   EIP-0045's `[minProofBytes, maxProofBytes]` canonical 65,535-byte chunking
-   (at most 4 chunks).
+3. **Fits inside 300 KiB with canonical chunking**: Expected `Final_Compressed`
+   multiproofs are ~244 KiB (`layout.rs::expected_multiproof_words`; observed
+   fixture `blake3_compressed.bin` = 249,328 B / 243.48 KiB saved, 249,280 B /
+   243.44 KiB bare L1 wire, 4 chunks), while ZisK's structural
+   `ProofSize::AtMost` hard bound is **299,160 B (292.15 KiB)** multiproof
+   payload, or **299,712 B (292.69 KiB)** on the canonical L1 wire including
+   the 552-byte `[n_publics][publics(68)]` header (up to 5 canonical
+   65,535-byte chunks; 299,760 B / 292.73 KiB with ZisK's 48-byte saved-file
+   wrapper). Stripping ZisK's unauthenticated 48-byte saved-file envelope
+   (`minimal`, 4-word `claimed_vadcop_vk` trailer, and `hash_tag`) for the L1
+   wire format eliminates 32 bytes of trailer malleability and leaves ~7.3 KiB
+   of transaction headroom under a 300 KiB ceiling.
 4. **Clean, fail-closed statement interface**: The compressed verifier enforces
    exact public count (`68 = 4 u64 program VK + 64 u32 outputs`), canonical
    Goldilocks range checks (`< 2^64 - 2^32 + 1`), and `OutputNotU32` checks
@@ -144,8 +152,8 @@ ceiling (while its 233 KiB `embed` proof fits under 256 KiB).
 
 | Policy Ceiling | Admissible 128-Bit Candidates | Transaction Overhead Headroom |
 |---|---|---|
-| **256 KiB (262,144 B)** | ZisK STIR (≤ 247 KiB), Pico `embed` (233 KiB) | ~9–23 KiB for inputs, outputs, registers, signatures |
-| **300 KiB (307,200 B)** | ZisK STIR (≤ 247 KiB), Pico `compress` (292 KiB), Venus (≤ 274 KiB), all EF M3 compliant zkVMs | ~8–53 KiB; future-proofs Ergo against EF M3 proof sizes |
+| **256 KiB (262,144 B)** | Typical ZisK STIR (~244 KiB only; **excludes** 292.15 KiB `ProofSize::AtMost`), Pico `embed` (233 KiB) | ~12–23 KiB for typical proofs; **0 headroom** at ZisK's hard `AtMost` bound |
+| **300 KiB (307,200 B)** | Full ZisK STIR (`ProofSize::AtMost` 292.15 KiB bare / 292.73 KiB saved), Pico `compress` (292 KiB), Venus (≤ 274 KiB), all EF M3 compliant zkVMs | ~7.3–26 KiB at hard worst-case bounds (~56 KiB typical); future-proofs Ergo against EF M3 proof sizes |
 
 Because EIP-0045 decouples the core opcode from Profile v1, Ergo maintainers can
 evaluate the 256 KiB vs 300 KiB relay and mempool policy decision directly in

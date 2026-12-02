@@ -6,7 +6,7 @@
 - Last edited: 02-December-2026
 - License: CC0
 - Forking: not needed
-- Client / Verifier Reference Implementation: `https://github.com/a-shannon/ergo-nipopow-v2` (`v0.4.5`; client & verifier reference only — Ergo reference-node server routes are not yet implemented in `ergoplatform/ergo`)
+- Client / Verifier Reference Implementation: `https://github.com/a-shannon/ergo-nipopow-v2` (`v0.4.6`; client & verifier reference only — Ergo reference-node server routes are not yet implemented in `ergoplatform/ergo`)
 - Published Browser/Node WASM SDK: `https://www.npmjs.com/package/@ergo-nipopow-v2/light-wasm` (Sigstore provenance attested)
 - Live Browser WASM Demo: `https://a-shannon.github.io/ergo-nipopow-v2/`
 
@@ -22,7 +22,7 @@ The extension requires **zero hard fork, zero soft fork, zero miner change, zero
 
 ## 2. Motivation
 
-Ergo NiPoPoW V2 certifies the entire canonical header chain from genesis (`1..=n`, `407+ MiB` raw headers) under profile `V2Production128` (**128-bit analytical protocol sampling/race error `<= 2^-128.35 < 2^-128`** under a `2^80 + 1` native PoW query budget and mining-clock resource model with an honest fresh candidate, reported separately from ZisK STARK soundness `~2^-128` JBR [combined `~2^-127.17`], 256-bit hash collision assumptions, and Ergo's common-prefix premise `ε_CP`) in **`5.99 MiB`** (`ZiskStirV14` `.gz` + exact tail `.gz`) or **`6.23 MiB`** (`DualZiskV14OpenVmV21` `.gz` + exact tail `.gz`), verifiable inside an `~859 KiB` gzip-9 pure-Rust WebAssembly module (`ergo_nipopow_v2_light.wasm`, bundled in `@ergo-nipopow-v2/light-wasm`, `~865 KiB` npm tarball) with zero prover SDK and zero trusted setup.
+Ergo NiPoPoW V2 certifies the entire canonical header chain from genesis (`1..=n`, `407+ MiB` raw headers) under profile `V2Production128` (**128-bit analytical protocol sampling/race error `<= 2^-128.35 < 2^-128`** under a `2^80 + 1` native PoW query budget and mining-clock resource model with an honest fresh candidate, reported separately from ZisK STARK soundness `~2^-128` JBR [combined `<= 2^-127.16`], 256-bit hash collision assumptions, and Ergo's common-prefix premise `ε_CP`) in **`5.99 MiB`** (`ZiskStirV14` `.gz` + exact tail `.gz`) or **`6.23 MiB`** (`DualZiskV14OpenVmV21` `.gz` + exact tail `.gz`), verifiable inside an `~859 KiB` gzip-9 pure-Rust WebAssembly module (`ergo_nipopow_v2_light.wasm`, bundled in `@ergo-nipopow-v2/light-wasm`, `~865 KiB` npm tarball) with zero prover SDK and zero trusted setup.
 
 After one cold sync, a returning light client persists a `5.6 KiB` `LightCheckpoint` (or bounded-rollback `LightSyncState`) and extends indefinitely in bounded chunks (`<= 2,048` headers/chunk) using standard Ergo headers (`~160 KiB/day`, enforcing Ergo's `+20 min` future-timestamp drift rule by default) via existing node `/blocks/chainSlice` endpoints, verifying authenticated AVL+ `ADProofs` state transitions and Scorex transaction Merkle proofs locally without trusting any API server.
 
@@ -56,7 +56,7 @@ Serving nodes are **completely untrusted**. Every light client MUST enforce fail
    - On plain-header continuation beyond `snapshotTipHeight`, clients MUST stream and verify headers in bounded chunks (`<= 2,048` headers/chunk, discarding raw batches after advancing the checkpoint), enforce Ergo's `+20 min` future-timestamp drift rule by default when a clock is available, maintain a bounded rollback window (e.g. `128` blocks) with heaviest-work fork choice to handle natural tip reorgs, and explicitly distinguish three finality tiers:
      - **Unconfirmed (`< 64` confirmations):** requires explicit opt-in (`allow_unconfirmed`) for inspection only.
      - **`k_0 = 64` Confirmed (`confirmed_k0 == true`):** Ergo's standard PoW common-prefix confirmation depth (`~2 hours`) under honest-majority / heaviest-chain fork choice.
-     - **128-Bit Exact-Tail Mature (`mature_exact_tail == true`):** satisfies the stateless NiPoPoW V2 exact-tail cumulative work guard `Σ_{r=H+64}^{tip} D(r) >= 2,083 · modern_cap(...)` plus the old-origin guard (`~3,854` blocks on the `v0.4.0` snapshot) with no fork-choice assumption.
+     - **128-Bit Exact-Tail Mature (`mature_exact_tail == true`):** satisfies the stateless NiPoPoW V2 exact-tail cumulative work guard `Σ_{r=H+64}^{tip} D(r) >= 2,083 · modern_cap(...)` plus the old-origin guard (`~3,854` blocks on the `v0.4.0` snapshot) under the theorem premises (including an honest fresh peer candidate), without relying on `ε_CP`.
 5. **Multi-Peer Fork Selection:** Query at least 2 independent peers when available, reject every failing, future-dated (`> now + 20 min`), or excessively stale peer fail-closed, and select the heaviest valid chain deterministically via `select_best`, breaking equal-work ties on the immutable 32-byte `query_header_id` chain commitment (never on malleable proof container bytes).
 
 ---
@@ -147,7 +147,7 @@ P2P advertisement (e.g., an optional Ergo `PeerFeature` carrying `(specVersion, 
 
 ---
 
-## 7. Reference Measurements (`v0.4.0`–`v0.4.5`, `1,827,840` Mainnet Headers)
+## 7. Reference Measurements (`v0.4.0`–`v0.4.6`, `1,827,840` Mainnet Headers)
 
 - **Cold browser/V8 WASM sync (`ZiskStirV14` `.gz` + exact tail `.gz`):** `5.99 MiB` download, `~4.4–4.7 s` verification inside `ergo_nipopow_v2_light.wasm` (`~859 KiB` gzip-9, zero JS imports, panic-free AVL+ verifier).
 - **Cold native CPU Dual-Proof sync (`DualZiskV14OpenVmV21` `.gz` + exact tail `.gz`):** `6.23 MiB` download, `3.535 s` verifying both 128-bit ZisK STIR (`2 ms`) and 100-bit proven-RBR OpenVM SWIRL/WHIR (`222 ms`).

@@ -6,7 +6,7 @@
 - Last edited: 02-December-2026
 - License: CC0
 - Forking: not needed
-- Client / Verifier Reference Implementation: `https://github.com/a-shannon/ergo-nipopow-v2` (`v0.4.4`; client & verifier reference only — Ergo reference-node server routes are not yet implemented in `ergoplatform/ergo`)
+- Client / Verifier Reference Implementation: `https://github.com/a-shannon/ergo-nipopow-v2` (`v0.4.5`; client & verifier reference only — Ergo reference-node server routes are not yet implemented in `ergoplatform/ergo`)
 - Published Browser/Node WASM SDK: `https://www.npmjs.com/package/@ergo-nipopow-v2/light-wasm` (Sigstore provenance attested)
 - Live Browser WASM Demo: `https://a-shannon.github.io/ergo-nipopow-v2/`
 
@@ -127,7 +127,7 @@ No new node endpoint is required to sync past `snapshotTipHeight`:
 2. Client encodes each header into canonical Scorex binary form (`.u32le` stream) and passes it to `extend-tail` / `wasm_extend_tail_at_time` / `wasm_advance_or_reorg_at_time`, verifying `BLAKE2b-256` header IDs, parent links, strict timestamps (`+20 min` future-drift guard enabled by default), EIP-37 DAA retargets, and native Autolykos v2 PoW.
 3. For an authenticated AVL+ state-root transition and transaction inclusion check on any block `h` within the bounded descending header-chain window (**up to `8,192` blocks behind `checkpoint.tip_height`** in the reference light verifier, covering both `k_0 = 64` confirmations and the `~3,854`-block 128-bit exact-tail maturity lag; older historical blocks are verified via snapshot `query_height` or historical header proofs):
    - Fetch the descending raw header chain `[tipHeight, ..., h, h - 1]` (authenticated backwards via `BLAKE2b-256` parent hashes from `checkpoint.tip_id`, verifying `header[0].state_root == checkpoint.tip_state_root`),
-   - Fetch `GET /blocks/<certifiedBlockId>` (using the exact `id` from the certified header chain, never `/blocks/at/<h>`) to obtain `adProofs.proofBytes` and `blockTransactions.transactions` (validating 64-hex `tx.id` on every transaction), extracting exact `StateChanges` (`toLookup ++ toRemove ++ toAppend` matching `ErgoState.stateChanges` / `boxChanges`, rejecting duplicate external spends, requiring `Some(_)` on external pre-block `dataInput` lookups, and permitting `None` strictly for intra-block `dataInputs` referencing outputs created earlier in the same block per `StateChanges.scala:9` / `DigestState.scala:45-57`), and
+   - Fetch `GET /blocks/<certifiedBlockId>` (using the exact `id` from the certified header chain, never `/blocks/at/<h>`) to obtain `adProofs.proofBytes` and `blockTransactions.transactions` (validating 64-hex `tx.id` on every transaction), extracting exact `StateChanges` (`toLookup ++ toRemove ++ toAppend` matching `ErgoState.stateChanges` / `boxChanges`, rejecting duplicate external spends, requiring `Some(_)` on external pre-block `dataInput` lookups, and permitting `None` strictly when the `dataInput` box ID is cryptographically authenticated in `created_boxes` and committed into `curr_header.state_root`; ephemeral same-block outputs that are created, read as `dataInput`, and spent all within one block require full `BlockTransactions` authentication against `transactions_root`), and
    - Fetch `GET /blocks/<certifiedBlockId>/proofFor/<txId>` and verify `merkle_tx_proof.leafData == expected_tx_id` against `curr_header.transactions_root` (rejecting empty or missing `expected_tx_id`).
    - Note: This proves the block's authenticated AVL+ UTXO state-root transition and transaction Merkle inclusion (not full ErgoScript validation of the block; current spendability/balance queries additionally require checking that an output remains unspent at the latest confirmed tip).
 
@@ -147,7 +147,7 @@ P2P advertisement (e.g., an optional Ergo `PeerFeature` carrying `(specVersion, 
 
 ---
 
-## 7. Reference Measurements (`v0.4.0`–`v0.4.4`, `1,827,840` Mainnet Headers)
+## 7. Reference Measurements (`v0.4.0`–`v0.4.5`, `1,827,840` Mainnet Headers)
 
 - **Cold browser/V8 WASM sync (`ZiskStirV14` `.gz` + exact tail `.gz`):** `5.99 MiB` download, `~4.4–4.7 s` verification inside `ergo_nipopow_v2_light.wasm` (`~859 KiB` gzip-9, zero JS imports, panic-free AVL+ verifier).
 - **Cold native CPU Dual-Proof sync (`DualZiskV14OpenVmV21` `.gz` + exact tail `.gz`):** `6.23 MiB` download, `3.535 s` verifying both 128-bit ZisK STIR (`2 ms`) and 100-bit proven-RBR OpenVM SWIRL/WHIR (`222 ms`).

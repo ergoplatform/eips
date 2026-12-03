@@ -6,7 +6,7 @@
 - Last edited: 03-December-2026
 - License: CC0
 - Forking: not needed
-- Client / Verifier Reference Implementation: `https://github.com/a-shannon/ergo-nipopow-v2` (`v0.4.6`; client & verifier reference only — Ergo reference-node server routes are not yet implemented in `ergoplatform/ergo`)
+- Client / Verifier Reference Implementation: `https://github.com/a-shannon/ergo-nipopow-v2` (`v0.4.7`; client & verifier reference only — Ergo reference-node server routes are not yet implemented in `ergoplatform/ergo`)
 - Published Browser/Node WASM SDK: `https://www.npmjs.com/package/@ergo-nipopow-v2/light-wasm` (Sigstore provenance attested)
 - Live Browser WASM Demo: `https://a-shannon.github.io/ergo-nipopow-v2/`
 
@@ -147,7 +147,7 @@ P2P advertisement (e.g., an optional Ergo `PeerFeature` carrying `(specVersion, 
 
 ---
 
-## 7. Reference Measurements (`v0.4.0`–`v0.4.6`, `1,827,840` Mainnet Headers)
+## 7. Reference Measurements (`v0.4.0`–`v0.4.7`, `1,827,840` Mainnet Headers)
 
 - **Cold browser/V8 WASM sync (`ZiskStirV14` `.gz` + exact tail `.gz`):** `5.99 MiB` download, `~4.4–4.7 s` verification inside `ergo_nipopow_v2_light.wasm` (`~859 KiB` gzip-9, zero JS imports, panic-free AVL+ verifier).
 - **Cold native CPU Dual-Proof sync (`DualZiskV14OpenVmV21` `.gz` + exact tail `.gz`):** `6.23 MiB` download, `3.535 s` verifying both 128-bit ZisK STIR (`2 ms`) and 100-bit proven-RBR OpenVM SWIRL/WHIR (`222 ms`).

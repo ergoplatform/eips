@@ -2,7 +2,7 @@
 
 * Author: A. Shannon
 * Status: Draft (Core framework ready for review; Profile v1 awaiting post-M3 128-bit stable freeze)
-* Updated: 02-Dec-2026
+* Updated: 09-Dec-2026
 * Specification: [`eip-0045.md`](eip-0045.md) ([`ergoplatform/eips#103`](https://github.com/ergoplatform/eips/pull/103))
 * Core Implementation: [`ergoplatform/sigmastate-interpreter#1116`](https://github.com/ergoplatform/sigmastate-interpreter/pull/1116)
 
@@ -20,8 +20,8 @@ EIP-0045:
 3. How current 128-bit provably sound STARK zkVMs compare under
    [`ethereum/soundcalc`](https://github.com/ethereum/soundcalc) ahead of the
    Ethereum Foundation's Milestone M3 (December 2026) 128-bit security freeze.
-4. Why a 300 KiB standalone transaction size ceiling (versus 256 KiB) affects
-   profile choice.
+4. How 128-bit proof sizes interact with Ergo's unchanged `96 KiB` P2P relay
+   default and direct miner inclusion within `Parameters.maxBlockSize`.
 
 This document is informative. Consensus requirements live exclusively in
 [`eip-0045.md`](eip-0045.md).
@@ -31,7 +31,7 @@ This document is informative. Consensus requirements live exclusively in
 ## 2. Why Separate the Core Opcode from Profile v1
 
 STARK proof systems are undergoing rapid consolidation in 2026: proximity-gap
-conjectures used in 2023–2025 FRI deployments were falsified, polynomial
+conjectures used in 2023-2025 FRI deployments were falsified, polynomial
 commitment schemes are migrating from FRI to STIR and WHIR, and major zkVMs
 are finalizing 128-bit provably sound releases for the December 2026 M3
 milestone.
@@ -66,7 +66,7 @@ disqualify RISC Zero 3.x for Ergo mainnet:
    Haböck (ePrint 2026/782). Evaluated under `ethereum/soundcalc`
    (`aa654545`, Nov 16, 2026, `reports/risc0.md`), RISC Zero 3.x (50 FRI
    queries, $\rho = 1/4$, 0 grinding) achieves only **33 bits (UDR) / 48 bits
-   (JBR)** — far below the 128-bit standard expected for L1 value custody.
+   (JBR)**, far below the 128-bit standard expected for L1 value custody.
 3. **Upstream breaking churn without security-level upgrade**: RISC Zero v3.1.0
    (Nov 10, 2026, addressing `GHSA-g6qg-9j8p-7j87`) invalidated all v3.0.5
    control IDs, `inner_root`, and PolyExt operations (12,359 → 12,371) while
@@ -87,15 +87,15 @@ The table below summarizes current hash-based zkVMs evaluated in
 `ethereum/soundcalc` (`aa654545cf8ce168d08a585a0e05876580e8bb21`, Nov 16, 2026)
 against EIP-0045's mainnet admission gates:
 
-| Candidate & Pin | `soundcalc` Soundness | Regime | Field ($\|\mathbb{F}_{ext}\|$) | PCS | L1 Hash | Proof Size (exp / hard `AtMost`) | Fits 256 KiB | Fits 300 KiB | License | Mainnet Assessment |
+| Candidate & Pin | `soundcalc` Soundness | Regime | Field ($\|\mathbb{F}_{ext}\|$) | PCS | L1 Hash | Proof Size (exp / hard `AtMost`) | Fits 96 KiB P2P | Fits 300 KiB Proof Budget (Direct Miner) | License | Mainnet Assessment |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **ZisK `v1.4.0-alpha`** (`64a1f16641`) | **128 bits** | JBR | Goldilocks³ ($2^{192}$) | DEEP-ALI + **STIR** | **BLAKE3** or Poseidon2 | **~244 / 292.2 KiB** (observed fixture 243.5 KiB) | Typical only | **Yes** | Apache-2.0 / MIT | **Lead candidate** once stable post-M3 + audited |
-| **Pico `v3.1.1 / v3.2.0`** (`fcfa504624`) | **128 bits** | Mixed (UDR core / JBR compress) | KoalaBear⁵ ($2^{155}$) | SWIRL + **WHIR** | Poseidon2 | **233 KiB** (`embed`) / **292 KiB** (`compress`) | `embed` only | **Yes** | Apache-2.0 / MIT | **Strong runner-up** (Sherlock audit published; larger verifier, needs raw canonical encoding without `zstd`/`bincode`) |
+| **ZisK `v1.4.0-alpha`** (`64a1f16641`) | **128 bits** | JBR | Goldilocks³ ($2^{192}$) | DEEP-ALI + **STIR** | **BLAKE3** or Poseidon2 | **~244 / 292.7 KiB** bare wire (`299,712 B`; fixture `243.4 KiB`) | No | **Yes** | Apache-2.0 / MIT | **Lead candidate** once stable post-M3 + audited |
+| **Pico `v3.1.1 / v3.2.0`** (`fcfa504624`) | **128 bits** | Mixed (UDR core / JBR compress) | KoalaBear⁵ ($2^{155}$) | SWIRL + **WHIR** | Poseidon2 | **233 KiB** (`embed`) / **292 KiB** (`compress`) | No | **Yes** | Apache-2.0 / MIT | **Strong runner-up** (Sherlock audit published; larger verifier, needs raw canonical encoding without `zstd`/`bincode`) |
 | **Venus `0.1.6`** | **128 bits** | JBR | Goldilocks³ ($2^{192}$) | DEEP-ALI + FRI | Poseidon2 | 268 / 274 KiB | No | **Yes** | Open-source | ZisK derivative; larger proofs than ZisK STIR |
-| **zkDTVM `0.8.0`** | **128 bits** | Mixed | KoalaBear⁵ ($2^{155}$) | Jagged+FRI / SWIRL+WHIR | Poseidon2 | 200 KiB | Yes | Yes | `NOASSERTION` | **Disqualified**: unclear license / limited audit transparency |
-| **SP1 `6.10.0`** | 100 bits | UDR | KoalaBear⁴ ($2^{124}$) | FRI | Poseidon2 | 524–555 KiB | No | No | Apache-2.0 / MIT | **Not yet eligible**: <128 bits and >300 KiB; revisit after M3 release |
+| **zkDTVM `0.8.0`** | **128 bits** | Mixed | KoalaBear⁵ ($2^{155}$) | Jagged+FRI / SWIRL+WHIR | Poseidon2 | 200 KiB | No | Yes | `NOASSERTION` | **Disqualified**: unclear license / limited audit transparency |
+| **SP1 `6.10.0`** | 100 bits | UDR | KoalaBear⁴ ($2^{124}$) | FRI | Poseidon2 | 524-555 KiB | No | No | Apache-2.0 / MIT | **Not yet eligible**: <128 bits and >300 KiB; revisit after M3 release |
 | **OpenVM2 `2.0.0`** | 100 bits | Mixed | BabyBear⁴ ($2^{123.6}$) | FRI | Poseidon2 | 270 KiB | No | Yes | Apache-2.0 / MIT | **Disqualified**: BabyBear⁴ < $2^{128}$ |
-| **RISC Zero `3.0.5 / 3.1.0`** | 33 / 48 bits | UDR / JBR | BabyBear⁴ ($2^{123.6}$) | DEEP-FRI | Poseidon2 | 217.4 KiB (222,668 B) | Yes | Yes | Apache-2.0 | **Retired**: non-mainnet PoC only |
+| **RISC Zero `3.0.5 / 3.1.0`** | 33 / 48 bits | UDR / JBR | BabyBear⁴ ($2^{123.6}$) | DEEP-FRI | Poseidon2 | 217.4 KiB (222,668 B) | No | Yes | Apache-2.0 | **Retired**: non-mainnet PoC only |
 
 ### 4.1 Why ZisK BLAKE3-STIR Is the Current Lead Candidate
 
@@ -112,9 +112,10 @@ that fit an L1 JVM consensus verifier unusually well:
    core in `pil2-proofman/verifier` is ~130 KB across six focused files
    (`stir.rs`, `verifier.rs`, `multiproof.rs`, `layout.rs`, `proof.rs`,
    `replay.rs`) plus one generated constraint/parameter module.
-3. **Fits inside 300 KiB with canonical chunking**: Expected `Final_Compressed`
-   multiproofs are ~244 KiB (`layout.rs::expected_multiproof_words`; observed
-   fixture `blake3_compressed.bin` = 249,328 B / 243.48 KiB saved, 249,280 B /
+3. **Fits inside EF M3 300 KiB proof budget and Ergo `maxBlockSize`**: Expected
+   `Final_Compressed` multiproofs are ~244 KiB
+   (`layout.rs::expected_multiproof_words`; observed fixture
+   `blake3_compressed.bin` = 249,328 B / 243.48 KiB saved, 249,280 B /
    243.44 KiB bare L1 wire, 4 chunks), while ZisK's structural
    `ProofSize::AtMost` hard bound is **299,160 B (292.15 KiB)** multiproof
    payload, or **299,712 B (292.69 KiB)** on the canonical L1 wire including
@@ -122,8 +123,9 @@ that fit an L1 JVM consensus verifier unusually well:
    65,535-byte chunks; 299,760 B / 292.73 KiB with ZisK's 48-byte saved-file
    wrapper). Stripping ZisK's unauthenticated 48-byte saved-file envelope
    (`minimal`, 4-word `claimed_vadcop_vk` trailer, and `hash_tag`) for the L1
-   wire format eliminates 32 bytes of trailer malleability and leaves ~7.3 KiB
-   of transaction headroom under a 300 KiB ceiling.
+   wire format eliminates 32 bytes of trailer malleability and fits comfortably
+   inside Ergo's block consensus size limit (`Parameters.maxBlockSize`) for
+   direct miner inclusion.
 4. **Clean, fail-closed statement interface**: The compressed verifier enforces
    exact public count (`68 = 4 u64 program VK + 64 u32 outputs`), canonical
    Goldilocks range checks (`< 2^64 - 2^32 + 1`), and `OutputNotU32` checks
@@ -143,31 +145,38 @@ KoalaBear⁵ (whose 31-bit base field is straightforward in Java 8 `Int`/`Long`
 arithmetic). Its tradeoffs relative to ZisK are a larger verifier surface
 (~315 KB), Poseidon2 on the outermost layer, a `bincode`/`zstd` outer wrapper
 that would need to be stripped to a canonical raw binary format for consensus,
-and a 292 KiB `compress` proof size that requires a 300 KiB transaction policy
-ceiling (while its 233 KiB `embed` proof fits under 256 KiB).
+and a 292 KiB `compress` proof size (233 KiB for `embed`), both fitting
+comfortably within Ergo's `maxBlockSize` under direct miner inclusion.
 
 ---
 
-## 5. Transaction Size Policy Tradeoff (256 KiB vs 300 KiB)
+## 5. Proof Size, P2P Relay Default (`96 KiB`), and Direct Miner Inclusion
 
-| Policy Ceiling | Admissible 128-Bit Candidates | Transaction Overhead Headroom |
+Ergo's default `ergo.node.maxTransactionSize = 98,304 B` (`96 KiB`) is a local
+P2P/API relay policy, not a block-consensus rule. No current 128-bit hash-based
+STARK fits under `96 KiB`, yet raising the global P2P relay limit would require
+re-auditing P2P bandwidth, memory, and peer-ban DoS vectors (including
+`penalizeMisbehavingPeer` in `ErgoNodeViewSynchronizer`).
+
+| Inclusion Path | Admissible 128-Bit Candidates | Scope & Tradeoff |
 |---|---|---|
-| **256 KiB (262,144 B)** | Typical ZisK STIR (~244 KiB only; **excludes** 292.15 KiB `ProofSize::AtMost`), Pico `embed` (233 KiB) | ~12–23 KiB for typical proofs; **0 headroom** at ZisK's hard `AtMost` bound |
-| **300 KiB (307,200 B)** | Full ZisK STIR (`ProofSize::AtMost` 292.15 KiB bare / 292.73 KiB saved), Pico `compress` (292 KiB), Venus (≤ 274 KiB), all EF M3 compliant zkVMs | ~7.3–26 KiB at hard worst-case bounds (~56 KiB typical); future-proofs Ergo against EF M3 proof sizes |
+| **Default P2P relay (`96 KiB`, unchanged)** | None (`233-299.7 KiB` proofs exceed `96 KiB`) | Zero P2P DoS surface change; ordinary transaction gossip remains strictly bounded |
+| **Direct miner/pool inclusion (`maxBlockSize`, initial Profile v1 path)** | Full ZisK STIR (`299,712 B` bare wire `AtMost`), Pico (`233 / 292 KiB`), Venus (`<= 274 KiB`), all EF M3 zkVMs | Works natively via `POST /mining/candidateWithTxs` / `/mining/candidateWithTxsAndPk`; blocks propagate normally via `BlockTransactions` |
+| **Conditional P2P lane (`300-320 KiB`, deferred)** | Full ZisK STIR + EF M3 proofs with multi-input/output framing | Out of scope for EIP-0045; requires a separate proposal and full P2P DoS audit (`ContextExtension`-only, v4 `0xB9` static active `profileId`, fee/quota throttling, peer-version gated gossip) |
 
-Because EIP-0045 decouples the core opcode from Profile v1, Ergo maintainers can
-evaluate the 256 KiB vs 300 KiB relay and mempool policy decision directly in
-parallel with reviewing PR #1116.
+Because EIP-0045 leaves `maxTransactionSize` unchanged and decouples the core
+opcode from Profile v1, Ergo maintainers can review PR #103 and PR #1116 without
+reopening P2P relay DoS policy.
 
 ---
 
 ## 6. Security & Denial-of-Service Summary
 
 - **No unvoted pre-activation fork**: `0xB9` is rejected by `ValueSerializer`
-  for ErgoTree v0–v3, producing byte-for-byte identical rejection behavior to
+  for ErgoTree v0-v3, producing byte-for-byte identical rejection behavior to
   pre-EIP v6.0.x nodes.
 - **No legacy anyone-can-spend bypass**: Even after rule `1002` adds `0xB9` for
-  v4+, spending a v0–v3 `UnparsedErgoTree` or v0–v3 `DeserializeContext` /
+  v4+, spending a v0-v3 `UnparsedErgoTree` or v0-v3 `DeserializeContext` /
   `DeserializeRegister` carrying `0xB9` fails deterministically with
   `StarkOpcodeErgoTreeVersionException`.
 - **No unpaid verification DoS**: `dispatchJit` is charged immediately after
